@@ -54,7 +54,7 @@ protect(server,*repo,"GET",trip_base+"/notes",[&](auto& req,auto& r,const Id& ac
   auto [after,limit]=page_args(req,200);auto rid=normalize_uuid(req.matches[1]);
   output(r,repo->get_trip_notes(actor,rid,after,limit,now_ms()),[&](const TripNotePage& page)->json {
     json notes=json::array();for(const auto& n:page.notes){
-      auto v=note(n.note,rid,"");v["record_id"]=n.record_id;v["member_id"]=n.member_id;
+      auto v=note(n.note,rid,"");if(n.note.photo)v["media_extension"]=n.note.photo->key.substr(n.note.photo->key.rfind('.')+1);v["media_type"]=(n.note.photo && (n.note.photo->key.ends_with(".mp4") || n.note.photo->key.ends_with(".mov")))?"video":"photo";v["record_id"]=n.record_id;v["member_id"]=n.member_id;
       v["photo_path"]=n.note.photo?json("/v1/trips/"+rid+"/notes/"+std::to_string(n.record_id)+"/photo"):json(nullptr);
       notes.push_back(v);
     }
@@ -72,4 +72,15 @@ protect(server,*repo,"GET",trip_note_path+"/photo",[&](auto& req,auto& r,const I
   if(auto* error=std::get_if<Error>(&result)){fail(r,*error);return;}
   const auto& photo=std::get<SanitizedPhoto>(result);
   r.status=200;r.set_header("Cache-Control","no-store");r.set_header("X-Content-Type-Options","nosniff");r.set_content(photo.bytes,photo.content_type);
+});
+
+protect(server,*repo,"POST",trip_base+"/photos",[&](auto& req,auto& r,const Id& actor){
+ if(!photos){fail(r,{ErrorCode::storage_unavailable,"Photo storage is not configured"});return;}
+ for(const auto& [k,v]:req.params)if(k!="captured_at_ms")throw std::invalid_argument("Unknown query parameter");
+ auto captured=query_integer(req,"captured_at_ms",-1);auto rid=normalize_uuid(req.matches[1]);
+ output(r,photos->upload_trip(actor,rid,captured,req.body,now_ms(),req.get_header_value("Content-Type")),[&](const TripNote& n)->json {
+  auto v=note(n.note,rid,"");if(n.note.photo)v["media_extension"]=n.note.photo->key.substr(n.note.photo->key.rfind('.')+1);v["media_type"]=(n.note.photo && (n.note.photo->key.ends_with(".mp4") || n.note.photo->key.ends_with(".mov")))?"video":"photo";v["record_id"]=n.record_id;v["member_id"]=n.member_id;
+  v["photo_path"]="/v1/trips/"+rid+"/notes/"+std::to_string(n.record_id)+"/photo";
+  return {{"record",v}};
+ },201);
 });

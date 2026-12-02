@@ -112,6 +112,21 @@ int main() {
         check(std::holds_alternative<Error>(photos.download_trip(guest.id,room.room.id,record,ended)),"revoked during storage I/O must not return image");
         storage.after_download={};
 
+        check(std::holds_alternative<Error>(photos.upload_trip(host.id,room.room.id,now-1,png,ended,"image/png")),"album rejects out-of-period capture");
+        check(std::holds_alternative<Error>(photos.upload_trip(host.id,room.room.id,now,"bad media",ended)),"album rejects invalid bytes");
+        auto album=value(photos.upload_trip(host.id,room.room.id,now+5,png,ended,"image/png"),"post-trip selected photo");
+        check(storage.objects.size()==3,"album object stored independently of live note");
+        check(storage.objects.at(album.note.photo->key).bytes==png,"original album bytes preserved");
+        const std::string original_mov=std::string("\0\0\0\x18",4)+"ftypqt  "+std::string(4,'\0')+"GPS:+37.5+127.0;device:test;original";
+        auto movie=value(photos.upload_trip(host.id,room.room.id,now+6,original_mov,ended,"video/quicktime"),"original MOV upload");
+        auto movie_bytes=value(photos.download_trip(host.id,room.room.id,movie.record_id,ended),"original MOV download");
+        check(movie_bytes.bytes==original_mov && movie_bytes.content_type=="video/quicktime","original video metadata and bytes unchanged");
+        value(db->delete_trip_note(host.id,room.room.id,movie.record_id,ended),"delete original movie");
+        value(photos.download_trip(host.id,room.room.id,album.record_id,ended),"own album download");
+        value(db->delete_trip_note(host.id,room.room.id,album.record_id,ended),"delete selected album photo");
+        photos.collect_garbage(ended+1000);
+        check(storage.objects.size()==2,"album delete queues actual object cleanup");
+
         value(db->collect_expired_data(ended+kRetentionMs-1),"before photo deadline");
         photos.collect_garbage(ended+kRetentionMs-1);
         check(storage.objects.size()==2,"end retains current and historical photos for 48 hours");

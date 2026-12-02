@@ -297,3 +297,7 @@ photo_path는 이 절의 인증된 사진 엔드포인트다. Storage 키나 공
 - 사진·경로 내보내기는 서버 보존 기한 이후에도 기기에 남는다. 이 점과 별도의 기록 공유 선택을 정책·UI에 반영해야 한다.
 - 기존 개인정보처리방침의 "OFF·종료 후 타인 조회 중단" 설명과 충돌하므로, 명시적 여행 기록 동의 예외를 반영하기 전에는 이 기능을 운영 배포하지 않는다.
 - 실제 배포 절차와 검증은 [여행 기록 배포 안내](../../docs/server/TRIP_HISTORY_DEPLOY.md)를 따른다.
+
+### 종료 후 여행 사진·동영상
+
+스키마 v4가 필요하다. POST `/v1/trips/{room_id}/photos?captured_at_ms=...`에 원본 JPEG/PNG/HEIC/HEIF(50MiB), MP4/MOV(200MiB) 바이트와 해당 Content-Type을 보낸다. 메타데이터 포함 바이트를 그대로 저장·반환하며 변환하지 않는다. 종료된 모임만 허용하고 촬영 시각은 모임 생성~종료 범위여야 한다. 201의 data.record와 GET notes는 기존 여행 메모 형식에 media_type(photo/video), media_extension(jpg/png/heic/heif/mp4/mov)을 더한다. 기존 인증된 notes/photo 조회·삭제·공유 철회·만료 규칙을 적용한다. 운영 설정은 [원본 미디어 배포 안내](../../docs/server/TRIP_MEDIA_DEPLOY.md)를 참고한다. 마커 이력 API는 추가하지 않는다.

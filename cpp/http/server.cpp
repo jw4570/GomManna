@@ -154,7 +154,7 @@ cleanup_worker=std::jthread([&](std::stop_token stop){
 });
 RateLimiter guest_requests, join_requests;
 httplib::Server server;
-server.set_payload_max_length(5 * 1024 * 1024 + 64 * 1024);
+server.set_payload_max_length(200 * 1024 * 1024 + 64 * 1024);
 server.set_read_timeout(15, 0);
 server.set_error_handler([](const auto&,auto& r){if(r.status==413)fail(r,{ErrorCode::photo_too_large,"request exceeds maximum size"});});
 server.set_post_routing_handler([&](const auto& req,auto& res){

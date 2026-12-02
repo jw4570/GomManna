@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+
 namespace gommanna {
 namespace {
 Result<MemberView> visible_member(IRepository& repository, const Id& actor,
@@ -38,7 +39,7 @@ std::string random_key(const std::string& content_type) {
         key += digits[byte >> 4];
         key += digits[byte & 15];
     }
-    return key + (content_type == "image/png" ? ".png" : ".jpg");
+    return key + (content_type == "video/mp4" ? ".mp4" : content_type == "video/quicktime" ? ".mov" : content_type == "image/heic" ? ".heic" : content_type == "image/heif" ? ".heif" : content_type == "image/png" ? ".png" : ".jpg");
 }
 }
 
@@ -111,6 +112,32 @@ Result<SanitizedPhoto> PhotoService::download_trip(const Id& actor,const Id& roo
     if(const auto* e=std::get_if<Error>(&again))return *e;
     if(std::get<PhotoRef>(again).key!=key)return Error{ErrorCode::not_found,"photo changed"};
     return std::get<SanitizedPhoto>(std::move(image));
+}
+
+Result<TripNote> PhotoService::upload_trip(const Id& actor,const Id& room,TimeMs captured,std::string_view data,TimeMs now,std::string_view content_type) {
+    auto trip=repository_.get_trip(actor,room,now);
+    if(const auto* e=std::get_if<Error>(&trip))return *e;
+    const auto& value=std::get<TripDetail>(trip).trip.room;
+    if(!value.ended_at_ms || captured<value.created_at_ms || captured>*value.ended_at_ms)return Error{ErrorCode::invalid_argument,"photo must be captured during this trip"};
+    const bool video=content_type=="video/mp4" || content_type=="video/quicktime";
+    const bool jpeg=content_type=="image/jpeg", png=content_type=="image/png";
+    const bool heif=content_type=="image/heic" || content_type=="image/heif";
+    if(!video && !jpeg && !png && !heif)return Error{ErrorCode::invalid_argument,"unsupported original media type"};
+    if(data.empty() || data.size()>(video?200ULL:50ULL)*1024*1024)return Error{ErrorCode::photo_too_large,"original media exceeds size limit"};
+    bool signature=false;
+    if(jpeg)signature=data.size()>=3 && static_cast<unsigned char>(data[0])==0xff && static_cast<unsigned char>(data[1])==0xd8 && static_cast<unsigned char>(data[2])==0xff;
+    if(png)signature=data.size()>=8 && data.substr(0,8)==std::string_view("\x89PNG\r\n\x1a\n",8);
+    if(video || heif)signature=data.size()>=16 && data.substr(4,4)=="ftyp";
+    if(!signature)return Error{ErrorCode::invalid_argument,"original media does not match its type"};
+    // Explicit post-trip original sharing: preserve every byte, including EXIF/GPS.
+    SanitizedPhoto image{std::string(data),std::string(content_type)};
+    auto key=random_key(image.content_type);
+    if(key.empty())return Error{ErrorCode::internal,"secure photo key generation failed"};
+    auto reserve=repository_.reserve_photo_cleanup(key,now+10LL*60*1000);
+    if(const auto* e=std::get_if<Error>(&reserve))return *e;
+    auto stored=storage_.upload(key,image);
+    if(const auto* e=std::get_if<Error>(&stored))return *e;
+    return repository_.add_trip_photo(actor,room,captured,PhotoRef{key,now},now);
 }
 
 void PhotoService::collect_garbage(TimeMs now) {

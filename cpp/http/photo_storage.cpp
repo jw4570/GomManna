@@ -11,7 +11,7 @@
 namespace gommanna {
 namespace {
 bool valid_key(const std::string& key) {
-    static const std::regex pattern(R"(^v1/[0-9a-f]{64}[.](jpg|png)$)");
+    static const std::regex pattern(R"(^v1/[0-9a-f]{64}[.](jpg|png|heic|heif|mp4|mov)$)");
     return std::regex_match(key, pattern);
 }
 Error unavailable() {
@@ -23,8 +23,8 @@ public:
     explicit SupabasePhotoStorage(PhotoStorageConfig config) : config_(std::move(config)) {}
 
     Result<Unit> upload(const std::string& key, const SanitizedPhoto& photo) override {
-        if (!valid_key(key) || photo.bytes.empty() || photo.bytes.size() > kMaximumPhotoBytes ||
-            (photo.content_type != "image/png" && photo.content_type != "image/jpeg"))
+        if (!valid_key(key) || photo.bytes.empty() || photo.bytes.size() > ((photo.content_type == "video/mp4" || photo.content_type == "video/quicktime") ? 200ULL*1024*1024 : 50ULL*1024*1024) ||
+            (photo.content_type != "image/png" && photo.content_type != "image/jpeg" && photo.content_type != "video/mp4" && photo.content_type != "video/quicktime" && photo.content_type != "image/heic" && photo.content_type != "image/heif"))
             return Error{ErrorCode::invalid_argument, "invalid photo"};
         auto client = make_client();
         const auto response = client->Post("/storage/v1/object/" + config_.bucket + "/" + key,
@@ -39,8 +39,8 @@ public:
         const auto response = client->Get("/storage/v1/object/authenticated/" + config_.bucket + "/" + key,
                                           headers());
         if (!response || response->status != 200 || response->body.empty() ||
-            response->body.size() > kMaximumPhotoBytes) return unavailable();
-        return SanitizedPhoto{response->body, key.ends_with(".png") ? "image/png" : "image/jpeg"};
+            response->body.size() > ((key.ends_with(".mp4") || key.ends_with(".mov")) ? 200ULL*1024*1024 : 50ULL*1024*1024)) return unavailable();
+        return SanitizedPhoto{response->body, key.ends_with(".mp4") ? "video/mp4" : key.ends_with(".mov") ? "video/quicktime" : key.ends_with(".heic") ? "image/heic" : key.ends_with(".heif") ? "image/heif" : key.ends_with(".png") ? "image/png" : "image/jpeg"};
     }
 
     Result<Unit> remove(const std::string& key) override {
@@ -58,8 +58,8 @@ private:
     std::unique_ptr<httplib::Client> make_client() const {
         auto client = std::make_unique<httplib::Client>(config_.project_url);
         client->set_connection_timeout(10, 0);
-        client->set_read_timeout(20, 0);
-        client->set_write_timeout(20, 0);
+        client->set_read_timeout(600, 0);
+        client->set_write_timeout(600, 0);
         client->set_follow_location(false);
         client->enable_server_certificate_verification(true);
         if (!config_.ca_file.empty()) client->set_ca_cert_path(config_.ca_file);
