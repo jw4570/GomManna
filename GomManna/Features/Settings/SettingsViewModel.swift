@@ -10,6 +10,7 @@ import AVFoundation
     var cameraPermission = "확인 중"
     var error: String?
     var busy = false
+    var message: String?
     init(session: AppSession) { self.session = session }
     var room: Room? { session.current?.room }
     var me: RoomMember? { room?.members.first { $0.id == room?.myMemberID } }
@@ -49,6 +50,23 @@ import AVFoundation
             try await session.refresh()
             error = nil
         } catch { self.error = session.describe(error) }
+    }
+    func deleteRoomData(_ roomID: UUID, routeOnly: Bool) async {
+        guard !busy else { return }
+        busy = true; message = nil
+        defer { busy = false }
+        do {
+            try await session.deleteOwnData(roomID: roomID, routeOnly: routeOnly)
+            message = routeOnly ? "경로 삭제 완료" : "데이터 삭제 완료. 사진 파일은 순차적으로 정리됩니다."
+            error = nil
+        } catch { if !error.isRequestCancellation { self.error = session.describe(error) } }
+    }
+    func deleteAccount() async {
+        guard !busy else { return }
+        busy = true; message = nil
+        defer { busy = false }
+        do { try await session.deleteAccount(); message = "계정 삭제 완료"; error = nil }
+        catch { if !error.isRequestCancellation { self.error = session.describe(error) } }
     }
     var supportURL: URL? {
         guard let email = LegalConfiguration.supportEmail else { return nil }

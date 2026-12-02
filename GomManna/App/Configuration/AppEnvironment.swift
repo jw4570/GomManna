@@ -8,8 +8,8 @@ enum AppEnvironment {
         return ProcessInfo.processInfo.environment["GOMMANNA_DATA_SOURCE"] == "mock" ? .mock : .live
     }
     static var baseURL: URL {
-        let address = ProcessInfo.processInfo.environment["GOMMANNA_API_BASE_URL"] ?? "https://32.236.33.77"
-        return URL(string: address) ?? URL(string: "https://32.236.33.77")!
+        let address = ProcessInfo.processInfo.environment["GOMMANNA_API_BASE_URL"] ?? "https://43.200.162.52"
+        return URL(string: address) ?? URL(string: "https://43.200.162.52")!
     }
     static var persistenceKey: String { "GomManna.membership.\(dataSource).\(baseURL.absoluteString)" }
     private static var cachedRepositories: AppRepositories?

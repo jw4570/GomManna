@@ -17,5 +17,9 @@
 	<array>
 		<string>location</string>
 	</array>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>여행 타임라인 영상과 일행이 공유한 원본 사진·동영상을 사진 앱에 저장합니다.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>여행 기간의 사진과 동영상 원본을 직접 골라 일행과 공유합니다. 원본에 포함된 촬영 위치 등 메타데이터도 함께 공유됩니다.</string>
 </dict>
 </plist>

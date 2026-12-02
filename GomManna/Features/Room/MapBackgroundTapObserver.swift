@@ -110,7 +110,7 @@ struct MapBackgroundTapObserver: UIViewRepresentable {
             if gestureRecognizer === touchObserver, isMarking { return false }
             var view = touch.view
             while let current = view, current !== map {
-                // 프로필·메모·사진 안의 탭은 해당 컨트롤에서 처리합니다.
+                // 프로필·메모와 사진 안의 탭은 해당 컨트롤에서 처리합니다.
                 if current is MKAnnotationView || current is UIControl { return false }
                 view = current.superview
             }

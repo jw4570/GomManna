@@ -15,10 +15,11 @@ import Observation
             let token = try await session.repositories.auth.accessToken()
             if room.isHost { try await session.repositories.rooms.endRoom(roomID: room.id, token: token) }
             else { try await session.repositories.rooms.leaveRoom(roomID: room.id, token: token) }
+            if room.isHost { session.endedRoom = room }
             session.clearRoom()
             return true
         } catch {
-            session.locationSharing.suspend(message: "위치 전송을 일시 중지했어요. 공유를 껐다 켜면 재개돼요.")
+            session.locationSharing.suspend(message: "위치 전송 중지. 공유를 다시 켜면 재개됩니다.")
             self.error = session.describe(error)
             return false
         }

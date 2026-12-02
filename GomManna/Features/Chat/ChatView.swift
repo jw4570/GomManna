@@ -10,7 +10,7 @@ struct ChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     if model.messages.isEmpty {
-                        ContentUnavailableView("어디쯤 왔나요?", systemImage: "bubble.left.and.bubble.right", description: Text("함께하는 멤버에게 인사를 건네보세요."))
+                        ContentUnavailableView("어디쯤 왔나요?", systemImage: "bubble.left.and.bubble.right", description: Text(""))
                             .padding(.top, 70)
                     } else {
                         LazyVStack(alignment: .trailing, spacing: 18) {
@@ -39,7 +39,7 @@ struct ChatView: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 10) {
-                    Text("화면 미리보기 · 메시지는 다른 멤버에게 전송되지 않아요")
+                    Text("미리보기입니다. 메시지는 전송되지 않습니다.")
                         .font(.caption2).foregroundStyle(.secondary)
                     HStack(alignment: .bottom, spacing: 12) {
                         TextField("메시지 입력", text: $model.draft, axis: .vertical)

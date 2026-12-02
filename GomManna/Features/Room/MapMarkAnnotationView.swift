@@ -33,7 +33,7 @@ struct MapMarkAnnotationView: View {
             }
             .allowsHitTesting(!model.isMarking)
             .accessibilityLabel("\(mark.name), \(model.distanceLabel(to: mark))")
-            .accessibilityHint(selected ? "이름 수정 또는 마킹 삭제" : "거리 보기")
+            .accessibilityHint(selected && model.canManageMark(mark) ? "이름 수정 또는 마킹 삭제" : "거리 보기")
         }
     }
 }

@@ -42,7 +42,7 @@ struct PlaceDetailsView: View {
                         Label("Apple 지도에서 자세히 보기", systemImage: "map")
                     }
                 } footer: {
-                    Text("Apple 지도에서 제공하는 장소 정보입니다. 추가 정보는 Apple 지도에서 확인할 수 있어요.")
+                    Text("장소 정보 제공: Apple 지도")
                 }
             }
             .scrollContentBackground(.hidden)

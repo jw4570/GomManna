@@ -15,6 +15,7 @@ struct RoomMember: Identifiable, Hashable {
     var capturedAtMs: Int64? = nil
     var locationSequence: Int64? = nil
     var note: MemberNote? = nil
+    var deviceStatus: DeviceStatusDTO? = nil
 }
 
 struct Room: Identifiable, Hashable {

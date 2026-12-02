@@ -21,10 +21,13 @@ struct MemberDTO: Decodable, Identifiable {
     let location: LocationDTO?
     let note: NoteDTO?
     
+    var animalIcon: String? = nil
+    var deviceStatus: DeviceStatusDTO? = nil
     var id: UUID { memberID }
     
     enum CodingKeys: String, CodingKey {
         case nickname, location, note
+        case animalIcon = "animal_icon", deviceStatus = "device_status"
         case memberID = "member_id"
         case roomID = "room_id"
         case userID = "user_id"

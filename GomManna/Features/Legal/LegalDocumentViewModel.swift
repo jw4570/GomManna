@@ -21,7 +21,7 @@ enum LegalDocument: String, CaseIterable, Identifiable {
     func load(_ document: LegalDocument) {
         error = nil
         guard let url = Bundle.main.url(forResource: document.rawValue, withExtension: "md") else {
-            error = "문서를 불러오지 못했어요."
+            error = "문서를 불러올 수 없습니다."
             return
         }
         do {

@@ -7,7 +7,7 @@ import Observation
     var noteDraft = ""
     var savingNote = false
     var errorMessage: String?
-    var members: [RoomMember] { session.current?.room.members ?? [] }
+    var members: [RoomMember] { session.contentSafety.visibleContent(session.current?.room.members ?? []) }
     var me: RoomMember? { members.first { $0.id == session.current?.room.myMemberID } }
     var isSharing: Bool { me?.isSharing ?? false }
     init(session: AppSession) {
