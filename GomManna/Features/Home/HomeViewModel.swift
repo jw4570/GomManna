@@ -4,6 +4,8 @@ import Observation
 @MainActor
 @Observable final class HomeViewModel {
     let session: AppSession
+    var openingRoom = false
+    var activeRooms: [SavedRoomRecord] { session.savedRooms.filter { !$0.inactive } }
     var currentRoom: Room? { session.current?.room }
     var path: [UUID] = []
     var showingCreate = false
@@ -11,7 +13,14 @@ import Observation
     var showingProfile = false
     var showingSettings = false
     var showingInvite = false
-    init(session: AppSession? = nil) { self.session = session ?? .shared }
+    var showingTrips = false
+    var selectedTrip: TripSummary?
+    let tripHistory: TripHistoryViewModel
+    init(session: AppSession? = nil) {
+        let resolved = session ?? .shared
+        self.session = resolved
+        self.tripHistory = TripHistoryViewModel(session: resolved)
+    }
     func enter(_ room: Room) { showingCreate = false; showingJoin = false; openCurrentRoom() }
     func openCurrentRoom() {
         guard let room = currentRoom else { return }
@@ -24,10 +33,20 @@ import Observation
             guard !Task.isCancelled, !error.isRequestCancellation else { return }
             session.errorMessage = session.describe(error)
         }
+        await tripHistory.load()
+    }
+    func selectRoom(_ id: UUID) async -> Room? {
+        guard !openingRoom else { return nil }
+        openingRoom = true
+        defer { openingRoom = false }
+        do { return try await session.openSavedRoom(id) }
+        catch {
+            if !error.isRequestCancellation { session.errorMessage = session.describe(error) }
+            return nil
+        }
     }
     func acceptInvite() {
         guard session.inviteCode != nil else { return }
-        if currentRoom == nil { showingJoin = true }
-        else { session.errorMessage = "현재 모임에서 나간 뒤 다른 모임에 참여할 수 있어요." }
+        showingJoin = true
     }
 }

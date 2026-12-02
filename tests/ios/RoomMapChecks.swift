@@ -3,7 +3,7 @@ import CoreLocation
 import MapKit
 
 enum RoomMapChecks {
-    @MainActor static func run() {
+    @MainActor static func run() async {
         var room = MockRoomData.room
         var first = room.members[0]
         first.isSharing = true
@@ -62,7 +62,7 @@ enum RoomMapChecks {
         precondition(map.pendingMark?.coordinate.latitude == original.latitude)
         let pendingID = map.pendingMark!.id
         precondition(map.displayedMarks.count == 1 && map.displayedMarks[0].id == pendingID)
-        map.saveMark()
+        await map.saveMark()
         precondition(map.marks.count == 1)
         precondition(!map.meetingPoint.isEnabled && map.meetingPoint.coordinate == nil)
         let id = map.marks[0].id
@@ -83,13 +83,13 @@ enum RoomMapChecks {
         precondition(map.showingMarkName)
         precondition(map.displayedMarks.count == 1)
         map.markName = "  정문  "
-        map.saveMark()
+        await map.saveMark()
         precondition(map.marks.count == 1 && map.marks[0].id == id && map.marks[0].name == "정문")
         map.tapMark(map.marks[0]); map.markName = "취소할 이름"; map.cancelMark()
         precondition(map.marks[0].name == "정문")
         map.tapMark(map.marks[0])
         precondition(map.canDeleteMark)
-        map.deletePendingMark()
+        await map.deletePendingMark()
         precondition(map.marks.isEmpty && map.displayedMarks.isEmpty)
         precondition(map.selectedMark == nil && map.pendingMark == nil && !map.showingMarkName)
         let place = MKMapItem(placemark: MKPlacemark(coordinate: original))
@@ -104,7 +104,7 @@ enum RoomMapChecks {
         precondition(map.searchedPlace != nil && map.marks.isEmpty)
         map.toggleMarking()
         map.pinSearchedPlace()
-        map.saveMark()
+        await map.saveMark()
         precondition(map.searchedPlace == nil && map.marks.count == 1)
         precondition(map.marks[0].coordinate.latitude == original.latitude)
         let otherPlace = MKMapItem(placemark: MKPlacemark(coordinate: solo))
@@ -114,7 +114,7 @@ enum RoomMapChecks {
         map.pinSearchedPlace(otherPlace)
         precondition(map.markName == "두 번째 건물")
         precondition(map.pendingMark?.latitude == solo.latitude)
-        map.saveMark()
+        await map.saveMark()
         precondition(map.searchedPlaces.isEmpty && map.marks.count == 2)
         map.clearMapSelection()
         precondition(map.selectedMark == nil)

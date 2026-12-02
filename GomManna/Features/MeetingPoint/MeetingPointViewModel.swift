@@ -15,9 +15,9 @@ import Observation
         }
         var detail: String {
             switch self {
-            case .mean: "선택한 사람들의 좌표를 평균 내요."
-            case .geometricMedian: "모두가 이동할 직선거리의 합을 줄여요."
-            case .minimax: "가장 멀리 이동하는 사람의 부담을 줄여요."
+            case .mean: "선택한 위치의 평균"
+            case .geometricMedian: "전체 이동 거리 최소화"
+            case .minimax: "가장 먼 사람의 이동 거리 최소화"
             }
         }
         var calculation: MeetPointService.Method {

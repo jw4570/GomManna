@@ -22,6 +22,7 @@ public:
         const Id& member_id, TimeMs now);
     Result<SanitizedPhoto> download_trip(const Id& actor, const Id& room,
         std::int64_t record_id, TimeMs now);
+    Result<TripNote> upload_trip(const Id& actor,const Id& room,TimeMs captured,std::string_view data,TimeMs now,std::string_view content_type="image/jpeg");
     void collect_garbage(TimeMs now);
 
 private:

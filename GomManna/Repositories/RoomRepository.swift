@@ -76,7 +76,7 @@ final class RoomRepository {
     }
 
     private func member(from dto: MemberDTO, hostUserID: UUID) -> RoomMember {
-        let character = characters[dto.userID] ?? .random()
+        let character = dto.animalIcon.flatMap(AnimalCharacter.init(rawValue:)) ?? characters[dto.userID] ?? .bear
         characters[dto.userID] = character
         let location = dto.isSharing ? dto.location : nil
         return RoomMember(id: dto.memberID, userID: dto.userID, name: dto.nickname,
@@ -84,7 +84,8 @@ final class RoomRepository {
                           isSharing: dto.isSharing, latitude: location?.latitude, longitude: location?.longitude,
                           sharingEpoch: dto.sharingEpoch, locationStatus: dto.locationStatus,
                           capturedAtMs: location?.capturedAtMs, locationSequence: location?.sequence,
-                          note: dto.isSharing ? dto.note.map { MemberNote(dto: $0) } : nil)
+                          note: dto.isSharing ? dto.note.map { MemberNote(dto: $0) } : nil,
+                          deviceStatus: dto.isSharing && dto.deviceStatus?.sharingEpoch == dto.sharingEpoch ? dto.deviceStatus : nil)
     }
 
     enum RepositoryError: LocalizedError {

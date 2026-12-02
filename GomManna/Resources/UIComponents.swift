@@ -41,11 +41,11 @@ struct InputField: View {
 
 struct FormHeading: View {
     let title: String
-    let subtitle: String
+    var subtitle = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.system(size: 30, weight: .bold))
-            Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+            if !subtitle.isEmpty { Text(subtitle).font(.subheadline).foregroundStyle(.secondary) }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 24)
     }
 }
@@ -53,10 +53,47 @@ struct FormHeading: View {
 struct MemberAvatar: View {
     let character: AnimalCharacter
     var size: CGFloat = 44
+    var color: TravelColor = .honey
     var body: some View {
-        Text(character.emoji).font(.system(size: size * 0.65))
+        Image("Bear-" + color.rawValue).resizable().scaledToFit()
             .frame(width: size, height: size)
-            .background(AppStyle.accentSoft, in: Circle())
-            .accessibilityLabel("\(character.name) 캐릭터")
+            .background(AppStyle.field, in: Circle())
+            .accessibilityLabel("\(color.name) 곰 캐릭터")
+    }
+}
+
+/// Secondary explanations stay collapsed until requested.
+struct AppDisclosure: View {
+    let title: String
+    let text: String
+    var body: some View {
+        DisclosureGroup {
+            Text(text).font(.footnote).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+        } label: {
+            Text(title).font(.subheadline)
+        }
+    }
+}
+
+struct AppFeedback: View {
+    var message: String? = nil
+    var error: String? = nil
+    var body: some View {
+        if let error {
+            Text(error).font(.footnote).foregroundStyle(.red).accessibilityAddTraits(.updatesFrequently)
+        } else if let message {
+            Text(message).font(.footnote).foregroundStyle(.secondary).accessibilityAddTraits(.updatesFrequently)
+        }
+    }
+}
+
+extension View {
+    func appScreenBackground() -> some View {
+        scrollContentBackground(.hidden).background(AppStyle.background).tint(AppStyle.ink)
+    }
+    func appCard(padding: CGFloat = 18) -> some View {
+        self.padding(padding).frame(maxWidth: .infinity, alignment: .leading)
+            .background(AppStyle.field, in: RoundedRectangle(cornerRadius: 18))
     }
 }

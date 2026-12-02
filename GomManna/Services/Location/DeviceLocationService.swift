@@ -63,6 +63,11 @@ protocol LocationProviding: AnyObject {
             message = "위치 권한이 꺼져 있어요. 설정에서 허용해 주세요."
         }
     }
+    func requestFreshLocation() {
+        guard wanted, isRunning else { return }
+        manager.stopUpdatingLocation()
+        manager.startUpdatingLocation()
+    }
     func stop() {
         wanted = false
         isRunning = false

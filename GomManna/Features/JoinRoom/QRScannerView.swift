@@ -22,10 +22,10 @@ struct QRScannerView: View {
             }
         }
         .task {
-            guard DataScannerViewController.isSupported else { error = "이 기기에서는 QR 스캔을 지원하지 않아요. 코드를 입력해 주세요."; return }
+            guard DataScannerViewController.isSupported else { error = "QR 스캔을 지원하지 않는 기기입니다. 코드를 입력해 주세요."; return }
             permitted = await AVCaptureDevice.requestAccess(for: .video)
             if !permitted { error = "카메라 권한을 허용하거나 초대 코드를 입력해 주세요." }
-            else if !DataScannerViewController.isAvailable { error = "지금은 카메라를 사용할 수 없어요. 코드를 입력해 주세요." }
+            else if !DataScannerViewController.isAvailable { error = "카메라를 사용할 수 없습니다. 코드를 입력해 주세요." }
         }
     }
     private struct Scanner: UIViewControllerRepresentable {
@@ -62,7 +62,7 @@ struct QRScannerView: View {
             }
             func dataScanner(_ dataScanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
                 dataScanner.stopScanning()
-                onError("카메라를 사용할 수 없어요. 초대 코드를 입력해 주세요.")
+                onError("카메라를 사용할 수 없습니다. 코드를 입력해 주세요.")
             }
         }
     }

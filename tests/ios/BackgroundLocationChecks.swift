@@ -36,6 +36,7 @@ import CoreLocation
 }
 
 @MainActor private final class LockingTokenStore: TokenStoring {
+    func delete() throws {}
     let token: String
     var locked = false
     var reads = 0

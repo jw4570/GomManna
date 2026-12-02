@@ -178,6 +178,7 @@ public:
     virtual Result<TripNotePage> get_trip_notes(const Id&, const Id&, std::int64_t, int, TimeMs) { return Error{ErrorCode::not_implemented,"trips unavailable"}; }
     virtual Result<PhotoRef> get_trip_photo(const Id&, const Id&, std::int64_t, TimeMs) { return Error{ErrorCode::not_implemented,"trips unavailable"}; }
     virtual Result<Unit> delete_trip_note(const Id&, const Id&, std::int64_t, TimeMs) { return Error{ErrorCode::not_implemented,"trips unavailable"}; }
+    virtual Result<TripNote> add_trip_photo(const Id&,const Id&,TimeMs,const PhotoRef&,TimeMs) { return Error{ErrorCode::not_implemented,"trip album unavailable"}; }
     virtual Result<Unit> collect_expired_data(TimeMs) { return Unit{}; }
 };
 
