@@ -3,7 +3,7 @@ import Foundation
 /// 모든 Mock Repository가 같은 인스턴스를 공유합니다. 네트워크와 실제 Keychain은 사용하지 않습니다.
 @MainActor
 final class MockAPIService: RoomManagingServiceProtocol, GuestServiceProtocol, SharingServiceProtocol,
-                            LocationServiceProtocol, NoteServiceProtocol, PhotoServiceProtocol, HealthServiceProtocol {
+                            LocationServiceProtocol, NoteServiceProtocol, PhotoServiceProtocol, HealthServiceProtocol, SharedDataServiceProtocol {
     struct MemberRecord {
         var member: MemberDTO
         var location: LocationDTO?
@@ -14,10 +14,21 @@ final class MockAPIService: RoomManagingServiceProtocol, GuestServiceProtocol, S
         var room: RoomDTO
         var members: [MemberRecord]
     }
-    private var rooms: [UUID: RoomRecord] = [:]
-    private var users: [String: UUID] = [:]
+    var rooms: [UUID: RoomRecord] = [:]
+    var users: [String: UUID] = [:]
+    var icons: [UUID: String] = [:]
+    var tripConsents: [String: Bool] = [:]
+    var tripAlbum: [UUID: [TripNote]] = [:]
+    var tripAlbumBytes: [UUID: [Int64: Data]] = [:]
+    var nextTripAlbumID: Int64 = 100_000
+    var savedMarks: [UUID: [MarkDTO]] = [:]
+    var savedRoutes: [UUID: [UUID: [RoutePointDTO]]] = [:]
+    var devices: [UUID: DeviceStatusDTO] = [:]
+    var pastMembers: [UUID: [MemberRecord]] = [:]
+    var nextPoint: Int64 = 1
     let defaultToken = "mock-token"
-    private var now: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+    var testNow: Int64?
+    var now: Int64 { testNow ?? Int64(Date().timeIntervalSince1970 * 1000) }
 
     init(room: Room? = nil) {
         seed(room ?? MockRoomData.room)
@@ -50,7 +61,7 @@ final class MockAPIService: RoomManagingServiceProtocol, GuestServiceProtocol, S
         let token = "mock-\(UUID().uuidString)"
         let id = UUID()
         users[token] = id
-        return GuestDTO(userID: id, token: token, expiresAtMs: now + 30 * 24 * 60 * 60 * 1000)
+        return GuestDTO(userID: id, token: token, expiresAtMs: Int64(Calendar(identifier: .gregorian).date(byAdding: .month, value: 6, to: Date())!.timeIntervalSince1970 * 1000))
     }
 
     func createRoom(title: String, nickname: String, token: String) async throws -> RoomMembershipData {
@@ -108,6 +119,7 @@ final class MockAPIService: RoomManagingServiceProtocol, GuestServiceProtocol, S
         var record = try authorized(roomID, token)
         let user = try actor(token)
         guard record.room.hostID != user else { throw failure(403, "FORBIDDEN", "방장은 모임 종료를 사용해 주세요.") }
+        pastMembers[roomID, default: []].append(contentsOf: record.members.filter { $0.member.userID == user })
         record.members.removeAll { $0.member.userID == user }
         rooms[roomID] = record
     }
@@ -118,6 +130,7 @@ final class MockAPIService: RoomManagingServiceProtocol, GuestServiceProtocol, S
         let old = record.room
         record.room = RoomDTO(roomID: old.roomID, title: old.title, hostID: old.hostID, inviteCode: old.inviteCode,
                               status: "ended", createdAtMs: old.createdAtMs, endedAtMs: now)
+        pastMembers[roomID, default: []].append(contentsOf: record.members)
         record.members.removeAll()
         rooms[roomID] = record
     }
@@ -158,6 +171,7 @@ final class MockAPIService: RoomManagingServiceProtocol, GuestServiceProtocol, S
                                  sharingEpoch: location.sharingEpoch, sequence: location.sequence)
         record.members[index].location = result
         rooms[roomID] = record
+        recordRoute(roomID: roomID, member: record.members[index].member, location: result)
         return result
     }
 
@@ -217,34 +231,34 @@ final class MockAPIService: RoomManagingServiceProtocol, GuestServiceProtocol, S
 
     func fetchHealth() async throws -> HealthDTO { HealthDTO(status: "ok") }
 
-    private func actor(_ token: String) throws -> UUID {
+    func actor(_ token: String) throws -> UUID {
         try Task.checkCancellation()
         guard let user = users[token] else { throw failure(401, "UNAUTHENTICATED", "Mock 토큰이 유효하지 않아요.") }
         return user
     }
-    private func authorized(_ id: UUID, _ token: String) throws -> RoomRecord {
+    func authorized(_ id: UUID, _ token: String) throws -> RoomRecord {
         let user = try actor(token)
         guard let room = rooms[id] else { throw failure(404, "NOT_FOUND", "모임을 찾을 수 없어요.") }
         guard room.room.status == "active" else { throw failure(410, "ROOM_CLOSED", "종료된 모임이에요.") }
         guard room.members.contains(where: { $0.member.userID == user }) else { throw failure(403, "FORBIDDEN", "모임 참가자가 아니에요.") }
         return room
     }
-    private func memberIndex(_ room: RoomRecord, _ token: String) throws -> Int {
+    func memberIndex(_ room: RoomRecord, _ token: String) throws -> Int {
         let user = try actor(token)
         guard let index = room.members.firstIndex(where: { $0.member.userID == user }) else {
             throw failure(403, "FORBIDDEN", "모임 참가자가 아니에요.")
         }
         return index
     }
-    private func checkSharing(_ record: MemberRecord, epoch: Int64) throws {
+    func checkSharing(_ record: MemberRecord, epoch: Int64) throws {
         guard record.member.isSharing else { throw failure(409, "SHARING_OFF", "위치 공유가 꺼져 있어요.") }
         guard record.member.sharingEpoch == epoch else { throw failure(409, "STALE_UPDATE", "공유 회차가 변경되었어요.") }
     }
-    private func makeMember(roomID: UUID, userID: UUID, nickname: String) -> MemberDTO {
+    func makeMember(roomID: UUID, userID: UUID, nickname: String) -> MemberDTO {
         MemberDTO(memberID: UUID(), roomID: roomID, userID: userID, nickname: nickname, isSharing: false,
                   sharingEpoch: 0, joinedAtMs: now, locationStatus: nil, location: nil, note: nil)
     }
-    private func visible(_ record: MemberRecord) -> MemberDTO {
+    func visible(_ record: MemberRecord) -> MemberDTO {
         let m = record.member
         let location = m.isSharing && record.location?.sharingEpoch == m.sharingEpoch ? record.location : nil
         let note = m.isSharing && record.note?.sharingEpoch == m.sharingEpoch ? record.note : nil
@@ -256,17 +270,20 @@ final class MockAPIService: RoomManagingServiceProtocol, GuestServiceProtocol, S
         } else { status = .noData }
         return MemberDTO(memberID: m.memberID, roomID: m.roomID, userID: m.userID, nickname: m.nickname,
                          isSharing: m.isSharing, sharingEpoch: m.sharingEpoch, joinedAtMs: m.joinedAtMs,
-                         locationStatus: status, location: location, note: note)
+                         locationStatus: status, location: location, note: note,
+                         animalIcon: icons[m.userID] ?? "bear",
+                         deviceStatus: m.isSharing && devices[m.memberID]?.sharingEpoch == m.sharingEpoch ? devices[m.memberID] : nil)
     }
-    private func failure(_ status: Int, _ code: String, _ message: String) -> APIRequestError {
+    func failure(_ status: Int, _ code: String, _ message: String) -> APIRequestError {
         APIRequestError(statusCode: status, message: message, code: code)
     }
 }
 
 @MainActor
 final class MockTokenStore: TokenStoring {
-    private var token: String?
+    var token: String?
     init(token: String? = nil) { self.token = token }
     func read() throws -> String? { token }
     func save(_ token: String) throws { self.token = token }
+    func delete() throws { token = nil }
 }

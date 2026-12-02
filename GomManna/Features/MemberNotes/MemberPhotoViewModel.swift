@@ -20,6 +20,8 @@ import OSLog
 
     func load(_ expected: MemberPhotoRequest, session: AppSession, maximumPixelSize: Int = 2048) async {
         clear()
+        guard let target = session.current?.room.members.first(where: { $0.id == expected.memberID }),
+              !session.contentSafety.isBlocked(target.userID) else { return }
         request = expected
         do {
             let token = try await session.repositories.auth.accessToken()
@@ -32,6 +34,7 @@ import OSLog
             guard request == expected,
                   let current = session.current, current.room.id == expected.roomID,
                   let member = current.room.members.first(where: { $0.id == expected.memberID }),
+                  !session.contentSafety.isBlocked(member.userID),
                   MemberPhotoRequest(roomID: current.room.id, member: member) == expected else { return }
             image = UIImage(cgImage: decoded)
             loadedRequest = expected

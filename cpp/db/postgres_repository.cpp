@@ -204,6 +204,7 @@ public:
     Result<TripNotePage> get_trip_notes(const Id&,const Id&,std::int64_t,int,TimeMs) override;
     Result<PhotoRef> get_trip_photo(const Id&,const Id&,std::int64_t,TimeMs) override;
     Result<Unit> delete_trip_note(const Id&,const Id&,std::int64_t,TimeMs) override;
+    Result<TripNote> add_trip_photo(const Id&,const Id&,TimeMs,const PhotoRef&,TimeMs) override;
     Result<Unit> collect_expired_data(TimeMs) override;
 private:
     template<class T, class F> Result<T> guarded(F&& function) {
@@ -654,7 +655,7 @@ Result<std::unique_ptr<IRepository>> make_postgres_repository(const RepositoryCo
         return Error{ErrorCode::db_unavailable,"database TLS is required"};
     try {
         exec(connection.get(),"set role gommanna_server");
-        auto schema=exec(connection.get(),"select 1 from gommanna.schema_versions where version=3");
+        auto schema=exec(connection.get(),"select 1 from gommanna.schema_versions where version=4");
         if(!PQntuples(schema.get())) return Error{ErrorCode::db_unavailable,"database migration required"};
         exec(connection.get(),"set client_encoding to 'UTF8'");
         exec(connection.get(),"set time zone 'UTC'");

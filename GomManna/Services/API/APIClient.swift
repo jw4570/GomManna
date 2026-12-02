@@ -54,6 +54,11 @@ struct APIClient {
         }
         try Task.checkCancellation()
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if let header = response.value(forHTTPHeaderField: "X-Session-Expires-At-Ms"),
+           let milliseconds = Int64(header), let authorization = request.value(forHTTPHeaderField: "Authorization"),
+           authorization.hasPrefix("Bearer ") {
+            SessionExpiryStore.shared.record(token: String(authorization.dropFirst(7)), milliseconds: milliseconds)
+        }
         guard (200..<300).contains(response.statusCode) else {
             let failure = try? JSONDecoder().decode(APIResponse<EmptyData>.self, from: data)
             throw APIRequestError(statusCode: response.statusCode,

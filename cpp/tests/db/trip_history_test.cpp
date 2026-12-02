@@ -59,6 +59,19 @@ int main(){
  value(db->delete_member_data(guest.id,rid,false,t+16));
  check(value(db->get_trip_notes(guest.id,rid,0,200,t+17)).notes.empty(),"personal erasure deletes history");
  denied(db->get_trip_route(host.id,rid,gm.id,0,500,t+17),ErrorCode::forbidden);
+ // Post-trip album reuses revision/photo access, erasure and retention rules.
+ std::string album_key="v1/"+std::string(64,'b')+".mp4";
+ value(db->reserve_photo_cleanup(album_key,t+18));
+ denied(db->add_trip_photo(guest.id,rid,t-1,{album_key,t+18},t+18),ErrorCode::invalid_argument);
+ denied(db->add_trip_photo(guest.id,rid,t+10,{album_key,t+18},t+18),ErrorCode::invalid_argument);
+ denied(db->add_trip_photo(outsider.id,rid,t+5,{album_key,t+18},t+18),ErrorCode::forbidden);
+ auto album=value(db->add_trip_photo(guest.id,rid,t+5,{album_key,t+18},t+18));
+ check(value(db->get_trip_photo(guest.id,rid,album.record_id,t+19)).key==album_key,"owner album download");
+ denied(db->get_trip_photo(host.id,rid,album.record_id,t+19),ErrorCode::forbidden);
+ value(db->set_trip_sharing(guest.id,rid,true,t+20));
+ check(value(db->get_trip_photo(host.id,rid,album.record_id,t+21)).key==album_key,"shared album download");
+ value(db->delete_trip_note(guest.id,rid,album.record_id,t+22));
+ denied(db->get_trip_photo(host.id,rid,album.record_id,t+23),ErrorCode::not_found);
  denied(db->get_trip(host.id,rid,t+9+kRetentionMs),ErrorCode::not_found);
  check(value(db->list_trips(host.id,0,20,t+9+kRetentionMs)).empty(),"expired trips hidden before cleanup");
  value(db->collect_expired_data(t+9+kRetentionMs));

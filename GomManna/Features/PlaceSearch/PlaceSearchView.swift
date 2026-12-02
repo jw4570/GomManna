@@ -65,7 +65,7 @@ struct PlaceSearchView: View {
                     } else if let message = model.message {
                         Text(message).font(.subheadline).foregroundStyle(.secondary).padding(20)
                     } else if model.showingMapResults {
-                        Text("지도에 \(model.results.count)개의 장소를 표시했어요")
+                        Text("검색 결과 \(model.results.count)곳")
                             .font(.caption).foregroundStyle(.secondary).padding(12)
                     } else if !model.results.isEmpty {
                         ScrollView {

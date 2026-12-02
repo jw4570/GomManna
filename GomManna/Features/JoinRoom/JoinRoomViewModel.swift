@@ -34,7 +34,7 @@ import Observation
             let token = try await session.repositories.auth.accessToken()
             let result = try await session.repositories.rooms.joinRoom(inviteCode: normalizedCode,
                 nickname: name.trimmingCharacters(in: .whitespacesAndNewlines), token: token)
-            session.enter(result)
+            session.enterNewMembership(result)
             session.inviteCode = nil
             error = nil
             return result.room

@@ -28,22 +28,31 @@ struct MemberNotesView: View {
                         PhotosPicker(selection: $selectedPhoto, matching: .images) {
                             Label(loadingPhoto ? "사진 준비 중…" : "사진 첨부", systemImage: "photo")
                         }.disabled(model.me?.note == nil || model.savingNote || loadingPhoto)
-                        if model.me?.latitude == nil { Text("위치가 전송되면 메모를 저장할 수 있어요.").font(.caption).foregroundStyle(.secondary) }
-                        else if model.me?.note == nil { Text("메모를 저장한 뒤 사진을 첨부해 주세요.").font(.caption).foregroundStyle(.secondary) }
-                    } else { Text("위치 공유를 켜면 메모와 사진을 남길 수 있어요.").foregroundStyle(.secondary) }
+                        if model.me?.latitude == nil { Text("위치 확인 중").font(.caption).foregroundStyle(.secondary) }
+                        else if model.me?.note == nil { Text("메모 저장 후 사진을 첨부할 수 있습니다.").font(.caption).foregroundStyle(.secondary) }
+                    } else { Text("메모를 남기려면 위치 공유를 켜 주세요.").foregroundStyle(.secondary) }
                     if let error = model.errorMessage { Text(error).foregroundStyle(.red).font(.caption) }
                 }
                 Section("멤버 메모") {
                     ForEach(model.members) { member in
                         VStack(alignment: .leading, spacing: 10) {
-                            HStack { MemberAvatar(character: member.character, size: 32); Text(member.name).font(.headline) }
-                            if let note = member.note {
+                            HStack {
+                                MemberAvatar(character: .bear, size: 32, color: TravelColor.forUser(member.userID))
+                                Text(member.name).font(.headline)
+                                Spacer()
+                                if member.id != model.session.current?.room.myMemberID {
+                                    ContentSafetyMenu(roomID: room.id, member: member, session: model.session)
+                                }
+                            }
+                            if model.session.contentSafety.isBlocked(member.userID) {
+                                Label("차단한 사용자의 메모와 사진입니다", systemImage: "eye.slash").font(.caption).foregroundStyle(.secondary)
+                            } else if let note = member.note {
                                 Text(note.text)
                                 Text(Date(timeIntervalSince1970: Double(note.writtenAtMs) / 1000), style: .time).font(.caption).foregroundStyle(.secondary)
                                 if note.photoAvailable {
                                     NavigationLink("첨부 사진 보기") { MemberPhotoView(roomID: room.id, memberID: member.id, session: model.session) }
                                 }
-                            } else { Text(member.isSharing ? "아직 메모가 없어요" : "공유가 꺼져 있어요").font(.subheadline).foregroundStyle(.secondary) }
+                            } else { Text(member.isSharing ? "메모 없음" : "공유 꺼짐").font(.subheadline).foregroundStyle(.secondary) }
                         }.padding(.vertical, 8)
                     }
                 }

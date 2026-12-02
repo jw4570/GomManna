@@ -5,6 +5,10 @@ struct RoomView: View {
     let room: Room
     let onRemove: () -> Void
     let session: AppSession
+    @Environment(\.dismiss) private var dismiss
+    @State private var showingMapMenu = false
+    @State private var showingMembers = false
+    @State private var showingInvite = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: RoomViewModel
     @State private var profile = ProfileViewModel.shared
@@ -20,6 +24,7 @@ struct RoomView: View {
     private var currentRoom: Room {
         var current = room
         current.members = session.current?.room.id == room.id ? (session.current?.room.members ?? []) : []
+        current.members = session.contentSafety.visibleContent(current.members)
         return current
     }
 
@@ -29,51 +34,42 @@ struct RoomView: View {
             let fullHeight = geometry.size.height + bottomInset
             ZStack(alignment: .bottom) {
                 roomMap
-                membersPanel(availableHeight: fullHeight, bottomInset: bottomInset)
+                VStack(spacing: 12) {
+                    HStack {
+                        Spacer()
+                        Button { model.resetEntryCamera() } label: { Image(systemName: "location").frame(width: 44, height: 44).background(AppStyle.field, in: Circle()) }.accessibilityLabel("내 위치로")
+                    }
+                    VStack {
+                        HStack(spacing: 12) {
+                            PrimaryButton(title: "메모") { model.showingNotes = true }
+                            PrimaryButton(title: model.isMarking ? "마커 취소" : "마커") { model.toggleMarking() }
+                            Button { showingMembers = true } label: { Image(systemName: "slider.horizontal.3").frame(width: 36, height: 44) }.accessibilityLabel("공유 설정")
+                            Button { showingInvite = true } label: { Image(systemName: "square.and.arrow.up").frame(width: 36, height: 44) }.accessibilityLabel("일행 초대")
+                        }
+                    }.padding(18).background(AppStyle.field, in: RoundedRectangle(cornerRadius: 26))
+                }.padding(.horizontal, 16).padding(.bottom, bottomInset + 12)
             }
             .frame(width: geometry.size.width, height: fullHeight)
-            .overlay(alignment: .topTrailing) {
-                HStack(spacing: 10) {
-                    Button {
-                        model.isMarking = false
-                        model.showingMeetingPoint = true
-                    } label: {
-                        Image(systemName: "point.3.connected.trianglepath.dotted")
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(model.meetingPoint.isEnabled ? AppStyle.onAccent : AppStyle.accent)
-                            .frame(width: 48, height: 48)
-                            .background(model.meetingPoint.isEnabled ? AppStyle.accent : AppStyle.background, in: Circle())
-                            .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
+            .overlay(alignment: .top) {
+                VStack(spacing: 12) {
+                    HStack(spacing: 12) {
+                        Button { showingMapMenu = true } label: {
+                            Image("MenuPaw").resizable().scaledToFit().frame(width: 32, height: 30).frame(width: 54, height: 54).background(AppStyle.accent, in: Circle())
+                        }.accessibilityLabel("여행 메뉴")
+                        Spacer(minLength: 0)
+                        Text(room.title).font(.caption).lineLimit(1).padding(.horizontal, 12).padding(.vertical, 6).background(AppStyle.field, in: Capsule())
+                        Spacer(minLength: 0)
+                        Button { showingMembers = true } label: {
+                            HStack(spacing: -8) {
+                                ForEach(Array(currentRoom.members.prefix(2))) { member in
+                                    MemberAvatar(character: .bear, size: 34, color: bearColor(member))
+                                }
+                                Text(currentRoom.members.count > 2 ? "+\(currentRoom.members.count - 2)" : "\(currentRoom.members.count)명").font(.caption).padding(.leading, 14)
+                            }.padding(8).background(AppStyle.field, in: Capsule())
+                        }.accessibilityLabel("참여자 목록 열기")
                     }
-                    .accessibilityLabel("중간 지점 계산 설정")
-                    .accessibilityAddTraits(model.meetingPoint.isEnabled ? .isSelected : [])
-                    Button { model.toggleMarking() } label: {
-                        Image(systemName: model.isMarking ? "mappin.circle.fill" : "mappin.and.ellipse")
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(model.isMarking ? AppStyle.onAccent : AppStyle.accent)
-                            .frame(width: 48, height: 48)
-                            .background(model.isMarking ? AppStyle.accent : AppStyle.background, in: Circle())
-                            .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
-                    }
-                    .accessibilityLabel(model.isMarking ? "마킹 취소" : "지도에 마킹하기")
-                    .accessibilityAddTraits(model.isMarking ? .isSelected : [])
-                    Button { model.showingNotes = true } label: {
-                        Image(systemName: "note.text")
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(AppStyle.accent)
-                            .frame(width: 48, height: 48)
-                            .background(AppStyle.background, in: Circle())
-                            .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
-                    }
-                    .accessibilityLabel("멤버 메모와 사진")
-                }
-                .buttonStyle(.plain)
-                .padding(16)
-                .opacity(placeSearch.isOpen ? 0 : 1)
-                .scaleEffect(placeSearch.isOpen ? 0.9 : 1, anchor: .trailing)
-                .allowsHitTesting(!placeSearch.isOpen)
-                .accessibilityHidden(placeSearch.isOpen)
-                .animation(.easeOut(duration: 0.2), value: placeSearch.isOpen)
+                }.padding(.horizontal, 18).padding(.top, 12)
+                .opacity(placeSearch.isOpen ? 0 : 1).allowsHitTesting(!placeSearch.isOpen)
             }
             .overlay(alignment: .topLeading) {
                 PlaceSearchView(model: placeSearch, width: max(48, geometry.size.width - 32)) {
@@ -88,7 +84,7 @@ struct RoomView: View {
                 } onMapResults: { places in
                     model.searchedPlaces = places
                 }
-                .padding(16)
+                .padding(16).opacity(placeSearch.isOpen ? 1 : 0).allowsHitTesting(placeSearch.isOpen)
             }
             .overlay(alignment: .top) {
                 if !placeSearch.isOpen, let error = model.errorMessage ?? (model.meetingPoint.isEnabled ? model.meetingPoint.error : nil) {
@@ -109,32 +105,45 @@ struct RoomView: View {
         .task(id: scenePhase) {
             if scenePhase == .active { await model.run(room: room) }
         }
+        .onChange(of: session.dataRevision) { _, _ in model.invalidateData() }
         .onChange(of: session.current?.room.members) { _, members in
-            model.updateMembers(session.current?.room.id == room.id ? (members ?? []) : [])
+            model.updateMembers(session.contentSafety.visibleContent(session.current?.room.id == room.id ? (members ?? []) : []))
         }
-        .navigationTitle(room.title).navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { model.showingSettings = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("방 설정")
-            }
+        .toolbar(.hidden, for: .navigationBar)
+        .foregroundStyle(AppStyle.ink)
+        .confirmationDialog("여행 메뉴", isPresented: $showingMapMenu, titleVisibility: .visible) {
+            Button("홈으로") { dismiss() }
+            Button("장소 검색") { placeSearch.isOpen = true }
+            Button("중간 지점 계산") { model.showingMeetingPoint = true }
+            Button("이동 경로 보기") { model.showingRoutes = true }
+            Button("방 설정") { model.showingSettings = true }
         }
+        .sheet(isPresented: $showingMembers) {
+            membersSheet
+                .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showingInvite) { NavigationStack { InviteCodeView(room: currentRoom, session: session).toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { showingInvite = false } } } } }
         .alert("마킹 이름", isPresented: $model.showingMarkName) {
             TextField("예: 여기서 만나요", text: $model.markName)
             Button("취소", role: .cancel) { model.cancelMark() }
-            Button("저장") { model.saveMark() }.disabled(!model.canSaveMark)
+            Button("저장") { Task { await model.saveMark() } }.disabled(!model.canSaveMark)
             if model.canDeleteMark {
-                Button("마킹 삭제", role: .destructive) { model.deletePendingMark() }
+                Button("마킹 삭제", role: .destructive) { Task { await model.deletePendingMark() } }
             }
         } message: {
-            Text("선택한 장소의 이름을 정해주세요.")
+            Text("장소 이름을 입력해 주세요.")
         }
         .sheet(isPresented: $model.showingMeetingPoint) {
             MeetingPointView(roomModel: model)
         }
         .sheet(isPresented: $model.showingNotes) { MemberNotesView(room: currentRoom, session: session) }
-        .sheet(isPresented: $model.showingProfile) { ProfileView() }
+        .sheet(isPresented: $model.showingRoutes) { RoutesView(roomID: room.id, title: room.title, session: session) }
         .sheet(isPresented: $model.showingSettings) { RoomSettingsView(room: currentRoom, onRemove: onRemove, session: session) }
         .sheet(item: $placeDetails) { PlaceDetailsView(model: $0) }
+    }
+    private func bearColor(_ member: RoomMember) -> TravelColor {
+        if member.id == room.myMemberID { return profile.color }
+        return TravelColor.forUser(member.userID)
     }
     private var roomMap: some View {
         MapReader { proxy in
@@ -170,6 +179,7 @@ struct RoomView: View {
                         Annotation(member.name, coordinate: coordinate, anchor: .center) {
                             MapMemberAnnotationView(roomID: room.id, member: member,
                                 character: member.id == room.myMemberID ? profile.character : member.character,
+                                color: bearColor(member),
                                 model: model,
                                 onNoteTap: { model.tapMapNote(member) },
                                 session: session, onTap: { model.tapMapProfile(member) })
@@ -200,7 +210,7 @@ struct RoomView: View {
             }
             .overlay(alignment: .top) {
                 if model.isMarking {
-                    Text("마킹할 위치를 지도에서 눌러주세요")
+                    Text("지도에서 위치 선택")
                         .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 16).padding(.vertical, 12)
                         .background(AppStyle.background, in: Capsule())
@@ -211,60 +221,8 @@ struct RoomView: View {
         }
     }
 
-    private func membersPanel(availableHeight: CGFloat, bottomInset: CGFloat) -> some View {
-        let collapsedHeight: CGFloat = 104 + bottomInset
-        let expandedHeight = min(availableHeight, max(collapsedHeight, availableHeight * 0.55))
-        let travel = expandedHeight - collapsedHeight
-        let restingOffset = model.expanded ? 0 : travel
-        let offset = min(travel, max(0, restingOffset + model.panelDragTranslation))
-
-        return VStack(spacing: 0) {
-            VStack(spacing: 0) {
-                Capsule().fill(.tertiary).frame(width: 36, height: 5)
-                    .padding(.top, 10).padding(.bottom, 16)
-                Button {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                        model.expanded.toggle()
-                    }
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("함께하는 멤버").font(.headline)
-                            Text("\(currentRoom.members.count)명").font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                    .foregroundStyle(.primary).padding(.horizontal, 24)
-                    .padding(.bottom, 20).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(model.expanded ? "멤버 목록 접기" : "멤버 목록 펼치기")
-            }
-            .padding(.bottom, bottomInset)
-            .frame(height: collapsedHeight)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-            .highPriorityGesture(
-                DragGesture(minimumDistance: 8, coordinateSpace: .named("roomPanelContainer"))
-                    .onChanged { value in
-                        // 움직이지 않는 컨테이너 좌표에서 이동량을 읽습니다.
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) {
-                            model.panelDragTranslation = value.translation.height
-                        }
-                    }
-                    .onEnded { value in
-                        withAnimation(.spring(response: 0.32, dampingFraction: 0.88)) {
-                            model.finishPanelDrag(
-                                translation: value.translation.height,
-                                predictedTranslation: value.predictedEndTranslation.height
-                            )
-                        }
-                    }
-            )
-
-            // 패널과 목록 크기를 고정하고 전체 위치만 이동해 레이아웃 피드백을 막습니다.
+    private var membersSheet: some View {
+        NavigationStack {
             ScrollView {
                 VStack(spacing: 6) {
                     Toggle("내 위치 공유", isOn: Binding(get: { model.isSharing }, set: { value in
@@ -281,7 +239,7 @@ struct RoomView: View {
                         HStack(spacing: 14) {
                             if member.id == room.myMemberID {
                                 Button { model.showingProfile = true } label: {
-                                    MemberAvatar(character: profile.character)
+                                    MemberAvatar(character: profile.character, color: profile.color)
                                         .overlay(alignment: .bottomTrailing) {
                                             Image(systemName: "pencil.circle.fill")
                                                 .font(.system(size: 17))
@@ -290,7 +248,7 @@ struct RoomView: View {
                                 }.buttonStyle(.plain).accessibilityLabel("내 프로필 변경")
                             } else {
                                 Button { model.focus(member) } label: {
-                                    MemberAvatar(character: member.character)
+                                    MemberAvatar(character: .bear, color: bearColor(member))
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(model.coordinate(for: member) == nil)
@@ -301,6 +259,13 @@ struct RoomView: View {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(member.name).font(.body.weight(.medium))
                                         Text(model.distanceLabel(to: member)).font(.caption).foregroundStyle(.secondary)
+                                        if let device = member.deviceStatus, member.isSharing {
+                                            Text(device.label).font(.caption2).foregroundStyle(.secondary)
+                                            if device.isStale, (device.batteryPercent ?? 100) <= 5 {
+                                                Text("위치 갱신 중단")
+                                                    .font(.caption2).foregroundStyle(.secondary)
+                                            }
+                                        }
                                     }
                                     if member.id == room.myMemberID {
                                         Text("나").font(.caption).foregroundStyle(.secondary)
@@ -322,20 +287,13 @@ struct RoomView: View {
                             .disabled(model.coordinate(for: member) == nil)
                         }.padding(.vertical, 8)
                     }
-                }.padding(.horizontal, 24).padding(.bottom, bottomInset + 18)
+                }.padding(24)
             }
-            .frame(height: max(0, expandedHeight - collapsedHeight))
-            .clipped()
-            .allowsHitTesting(model.expanded && model.panelDragTranslation == 0)
-            .accessibilityHidden(!model.expanded)
+            .background(AppStyle.background)
+            .navigationTitle("참여자").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { showingMembers = false } } }
+            .sheet(isPresented: $model.showingProfile) { ProfileView(session: session) }
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: expandedHeight, alignment: .top)
-        .background {
-            UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28)
-                .fill(.regularMaterial)
-        }
-        .offset(y: offset)
     }
 }
 #Preview { NavigationStack { RoomView(room: .sample) {} } }

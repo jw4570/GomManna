@@ -139,3 +139,18 @@ Result<Unit> PostgresRepository::delete_trip_note(const Id& actor,const Id& room
         tx.commit();return Unit{};
     });
 }
+
+Result<TripNote> PostgresRepository::add_trip_photo(const Id& actor,const Id& room_id,TimeMs captured,const PhotoRef& photo,TimeMs now) {
+ return guarded<TripNote>([&] {
+  Transaction tx(conn_.get());auto trip=locked_trip(actor,room_id,now);auto own=locked_member(actor,room_id,true);
+  if(captured<trip.room.created_at_ms || !trip.room.ended_at_ms || captured>*trip.room.ended_at_ms)reject(ErrorCode::invalid_argument,"photo must be captured during this trip");
+  auto count=exec(conn_.get(),"select count(*)::text count from gommanna.trip_notes where room_id=$1::uuid and member_id=$2::uuid and photo_key is not null",{room_id,own.id});
+  if(integer_at(count.get(),0,"count")>=200)reject(ErrorCode::conflict,"trip photo limit reached");
+  auto r=exec(conn_.get(),"insert into gommanna.trip_notes(room_id,member_id,note_id,text,written_at,sharing_epoch,photo_key,photo_uploaded_at) "
+   "values($1::uuid,$2::uuid,gen_random_uuid(),case when ($5 like '%.mp4' or $5 like '%.mov') then '여행 동영상' else '여행 사진' end,to_timestamp($3::double precision/1000),$4::bigint,$5,to_timestamp($6::double precision/1000)) returning id::text record_id,note_id::text note_id",
+   {room_id,own.id,std::to_string(captured),std::to_string(own.sharing_epoch),photo.key,std::to_string(now)});
+  exec(conn_.get(),"delete from gommanna.photo_cleanup where storage_key=$1",{photo.key});
+  Note n{string_at(r.get(),0,"note_id"),(photo.key.ends_with(".mp4") || photo.key.ends_with(".mov"))?"여행 동영상":"여행 사진",captured,std::nullopt,std::nullopt,own.sharing_epoch,photo};
+  TripNote result{integer_at(r.get(),0,"record_id"),own.id,n};tx.commit();return result;
+ });
+}

@@ -7,7 +7,7 @@ struct LegalDocumentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if document != .licenses && LegalConfiguration.isDraft {
-                    Label("보관 기간과 운영 정책을 확정하기 전의 검토용 문서예요.", systemImage: "info.circle")
+                    Label("검토 중인 초안입니다.", systemImage: "info.circle")
                         .font(.subheadline).padding(16).frame(maxWidth: .infinity, alignment: .leading)
                         .background(AppStyle.accentSoft, in: RoundedRectangle(cornerRadius: 16))
                 }

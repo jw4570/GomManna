@@ -16,8 +16,9 @@ struct RoomSettingsView: View {
                     }.padding(.vertical, 12)
                 }
                 Section {
-                    NavigationLink { InviteCodeView(room: room, session: session) } label: { Label("초대 코드 보기", systemImage: "qrcode") }
-                } footer: { Text("QR과 코드로 함께할 사람들을 초대하세요.") }
+                    NavigationLink { InviteCodeView(room: room, session: session) } label: { Label("초대 코드", systemImage: "qrcode") }
+                }
+                TripSharingView(roomID: room.id, session: session)
                 if let error = model.error { Text(error).foregroundStyle(.red) }
                 Section {
                     Button(role: .destructive) { model.confirmingRemoval = true } label: {
@@ -27,13 +28,14 @@ struct RoomSettingsView: View {
             }
             .disabled(model.isLoading)
             .interactiveDismissDisabled(model.isLoading)
-            .navigationTitle("방 설정").navigationBarTitleDisplayMode(.inline)
+            .appScreenBackground()
+            .navigationTitle("모임 설정").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("완료") { dismiss() } } }
             .confirmationDialog(room.isHost ? "모임을 종료할까요?" : "모임에서 나갈까요?", isPresented: $model.confirmingRemoval, titleVisibility: .visible) {
                 Button(room.isHost ? "모임 종료" : "모임 나가기", role: .destructive) {
-                    Task { if await model.remove(room: room, session: session) { dismiss(); onRemove() } }
+                    Task { if await model.remove(room: room, session: session) { dismiss(); if !room.isHost { onRemove() } } }
                 }
-            } message: { Text(room.isHost ? "모임이 종료되고 홈에서 사라져요." : "다시 참여하려면 초대 코드가 필요해요.") }
+            } message: { Text(room.isHost ? "모든 참가자의 위치 공유가 중단됩니다. 기록은 최근 여행에서 확인할 수 있습니다." : "다시 참여하려면 초대 코드가 필요합니다.") }
         }
     }
 }

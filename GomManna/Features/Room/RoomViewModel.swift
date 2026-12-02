@@ -13,6 +13,9 @@ import OSLog
     var selectedMember: UUID?
     var selectedMark: UUID?
     var showingMeetingPoint = false
+    var showingRoutes = false
+    private(set) var savingMark = false
+    private var markRevision = 0
     let meetingPoint: MeetingPointViewModel
     var expandedNoteMember: UUID?
     let noteZoom = MapNoteZoomState()
@@ -33,10 +36,10 @@ import OSLog
     }
     var markName = ""
     var showingMarkName = false
-    var canSaveMark: Bool { !markName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var canSaveMark: Bool { !savingMark && (1...60).contains(markName.trimmingCharacters(in: .whitespacesAndNewlines).count) }
     var canDeleteMark: Bool {
         guard let pendingMark else { return false }
-        return marks.contains { $0.id == pendingMark.id }
+        return !savingMark && marks.contains { $0.id == pendingMark.id } && canManageMark(pendingMark)
     }
     var members: [RoomMember] = []
     var errorMessage: String?
@@ -80,6 +83,7 @@ import OSLog
                 try await session.refresh()
                 guard let current = session.current, current.room.id == room.id else { return }
                 updateMembers(current.room.members)
+                try await reloadMarks()
                 errorMessage = nil
                 try await Task.sleep(for: .seconds(5))
             } catch is CancellationError { return }
@@ -119,13 +123,13 @@ import OSLog
         guard let distance = distanceText(to: member) else { return "거리 확인 중" }
         let previous = member.locationStatus == .stale || member.locationStatus == .delayed ||
             me?.locationStatus == .stale || me?.locationStatus == .delayed
-        return previous ? "약 \(distance) · 이전 위치" : distance
+        return previous ? "약 \(distance) (이전 위치)" : distance
     }
 
     func distanceLabel(to mark: MapMark) -> String {
         guard let distance = distanceText(to: mark.coordinate) else { return "내 위치 확인 필요" }
         let previous = me?.locationStatus == .stale || me?.locationStatus == .delayed
-        return previous ? "약 \(distance) · 이전 위치" : distance
+        return previous ? "약 \(distance) (이전 위치)" : distance
     }
 
     func coordinate(for member: RoomMember) -> CLLocationCoordinate2D? {
@@ -137,12 +141,13 @@ import OSLog
     }
     
     func toggleMarking() {
+        guard !savingMark else { return }
         clearMapSelection()
         isMarking.toggle()
     }
 
     func placeMark(at coordinate: CLLocationCoordinate2D) {
-        guard isMarking else { return }
+        guard isMarking, !savingMark else { return }
         pendingMarkSource = nil
         pendingMark = MapMark(name: "이름 설정", latitude: coordinate.latitude, longitude: coordinate.longitude)
         markName = ""
@@ -150,23 +155,59 @@ import OSLog
         showingMarkName = true
     }
 
-    func saveMark() {
-        guard var mark = pendingMark, canSaveMark else { return }
-        mark.name = markName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let index = marks.firstIndex(where: { $0.id == mark.id }) { marks[index] = mark }
-        else { marks.append(mark) }
-        selectedMark = mark.id
-        switch pendingMarkSource {
-        case .meetingPoint: meetingPoint.setEnabled(false, members: members)
-        case .search: searchedPlace = nil
-        case nil: break
+    func canManageMark(_ mark: MapMark) -> Bool {
+        guard let current = session.current else { return false }
+        return current.room.isHost || mark.creatorUserID == current.myUserID
+    }
+
+    func reloadMarks() async throws {
+        guard let roomID = session.current?.room.id, let shared = session.repositories.shared else { return }
+        let revision = markRevision
+        let dataRevision = session.dataRevision
+        let token = try await session.repositories.auth.accessToken()
+        let fetched = try await shared.marks(roomID: roomID, token: token)
+        guard session.current?.room.id == roomID, revision == markRevision, !savingMark,
+              dataRevision == session.dataRevision else { return }
+        marks = fetched.map { value in
+            var mark = value
+            if let previous = marks.first(where: { $0.serverID == value.serverID }) { mark.id = previous.id }
+            return mark
         }
-        cancelMark()
+        if let selectedMark, !marks.contains(where: { $0.id == selectedMark }) { self.selectedMark = nil }
+    }
+
+    func saveMark() async {
+        guard var mark = pendingMark, canSaveMark, let current = session.current,
+              let shared = session.repositories.shared else { return }
+        let existing = marks.contains { $0.id == mark.id }
+        guard !existing || canManageMark(mark) else { return }
+        mark.name = markName.trimmingCharacters(in: .whitespacesAndNewlines)
+        savingMark = true; markRevision += 1
+        let revision = session.dataRevision
+        defer { savingMark = false }
+        do {
+            let token = try await session.repositories.auth.accessToken()
+            var saved = try await shared.save(roomID: current.room.id, mark: mark, existing: existing, token: token)
+            guard session.current?.room.id == current.room.id, session.dataRevision == revision else { return }
+            saved.id = mark.id
+            if let index = marks.firstIndex(where: { $0.id == mark.id }) { marks[index] = saved }
+            else { marks.append(saved) }
+            selectedMark = saved.id
+            switch pendingMarkSource {
+            case .meetingPoint: meetingPoint.setEnabled(false, members: members)
+            case .search: searchedPlace = nil
+            case nil: break
+            }
+            errorMessage = nil
+            cancelMark()
+        } catch {
+            if !error.isRequestCancellation { errorMessage = session.describe(error); showingMarkName = true }
+        }
     }
 
     func tapMark(_ mark: MapMark) {
         guard !isMarking else { return }
-        if selectedMark == mark.id {
+        if selectedMark == mark.id, canManageMark(mark) {
             pendingMark = mark
             markName = mark.name
             showingMarkName = true
@@ -189,7 +230,7 @@ import OSLog
         guard isMarking, let coordinate = meetingPoint.coordinate else { return }
         placeMark(at: coordinate)
         pendingMarkSource = .meetingPoint
-        markName = "중간 지점 · \(meetingPoint.method.title)"
+        markName = "중간 지점 (\(meetingPoint.method.title))"
     }
 
     func pinSearchedPlace(_ selectedPlace: MKMapItem? = nil) {
@@ -206,11 +247,22 @@ import OSLog
         showingMarkName = false
     }
 
-    func deletePendingMark() {
-        guard canDeleteMark, let id = pendingMark?.id else { return }
-        marks.removeAll { $0.id == id }
-        if selectedMark == id { selectedMark = nil }
-        cancelMark()
+    func deletePendingMark() async {
+        guard canDeleteMark, let mark = pendingMark, let roomID = session.current?.room.id,
+              let shared = session.repositories.shared else { return }
+        savingMark = true; markRevision += 1
+        defer { savingMark = false }
+        do {
+            let token = try await session.repositories.auth.accessToken()
+            try await shared.deleteMark(roomID: roomID, markID: mark.serverID ?? mark.id, token: token)
+            marks.removeAll { $0.id == mark.id }
+            if selectedMark == mark.id { selectedMark = nil }
+            errorMessage = nil; cancelMark()
+        } catch { if !error.isRequestCancellation { errorMessage = session.describe(error); showingMarkName = true } }
+    }
+    func invalidateData() {
+        markRevision += 1
+        marks = []; cancelMark(); clearMapSelection()
     }
 
     var camera: MapCameraPosition = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 37.5665, longitude: 126.9780), span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)))

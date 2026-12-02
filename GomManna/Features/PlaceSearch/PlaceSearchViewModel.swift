@@ -50,11 +50,11 @@ final class PlaceSearchViewModel {
                 return latitudeDistance <= visibleRegion.span.latitudeDelta / 2
                     && longitudeDistance <= visibleRegion.span.longitudeDelta / 2
             } : response.mapItems
-            if results.isEmpty { message = "검색 결과가 없어요. 다른 이름으로 검색해 주세요." }
+            if results.isEmpty { message = "검색 결과 없음" }
             return results
         } catch {
             guard !Task.isCancelled, generation == requestID, isOpen else { return nil }
-            message = "장소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요."
+            message = "검색에 실패했습니다. 다시 시도해 주세요."
             return nil
         }
     }

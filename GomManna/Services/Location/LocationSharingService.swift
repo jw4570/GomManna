@@ -23,6 +23,7 @@ import UIKit
     private var pending: CLLocation?
     private var upload: Task<Void, Never>?
     private var suspended = false
+    private var heartbeat: Task<Void, Never>?
     private(set) var enabled = false
     private(set) var message: String?
     private(set) var lastUploadedAt: Date?
@@ -58,6 +59,22 @@ import UIKit
         lastCapturedAt = max(lastCapturedAt, me.capturedAtMs ?? 0)
         enabled = true
         device.start()
+        #if os(iOS)
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        #endif
+        if heartbeat == nil {
+            heartbeat = Task { [weak self] in
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(45)) } catch { return }
+                    guard let self, self.enabled, self.device.isRunning else { continue }
+                    // GPS가 오랫동안 새 값을 주지 않을 때 새 측정을 요청합니다. 시각을 조작한 경로점은 만들지 않습니다.
+                    if let device = self.device as? DeviceLocationService,
+                       device.latest.map({ Date().timeIntervalSince($0.timestamp) >= 45 }) ?? true {
+                        device.requestFreshLocation()
+                    }
+                }
+            }
+        }
     }
 
     /// OFF 요청이나 탈퇴가 진행되는 동안 새 GPS 전송을 먼저 차단합니다.
@@ -68,6 +85,10 @@ import UIKit
     }
     func allowSharing() { suspended = false; message = nil }
     func stop() {
+        heartbeat?.cancel(); heartbeat = nil
+        #if os(iOS)
+        UIDevice.current.isBatteryMonitoringEnabled = false
+        #endif
         resetTransfer()
         device.stop()
         context = nil
@@ -136,6 +157,20 @@ import UIKit
                 lastCapturedAt = capturedAt
                 lastUploadedAt = Date()
                 message = nil
+                if let shared = repositories.shared {
+                    #if os(iOS)
+                    let device = UIDevice.current
+                    let level = device.batteryLevel
+                    let battery = level >= 0 ? min(100, max(0, Int((level * 100).rounded()))) : nil
+                    let charging: Bool? = device.batteryState == .unknown ? nil : (device.batteryState == .charging || device.batteryState == .full)
+                    #else
+                    let battery: Int? = nil
+                    let charging: Bool? = nil
+                    #endif
+                    guard generation == operation, enabled, self.device.isRunning else { return }
+                    _ = try await shared.service.updateDevice(roomID: current.roomID,
+                        status: DeviceStatusRequest(batteryPercent: battery, isCharging: charging, sharingEpoch: current.epoch), token: token)
+                }
             } catch {
                 guard generation == operation, !Task.isCancelled, !error.isRequestCancellation else { return }
                 message = "위치를 전송하지 못했어요. 다음 위치 업데이트에서 다시 시도해요."

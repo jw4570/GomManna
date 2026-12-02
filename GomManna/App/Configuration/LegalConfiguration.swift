@@ -5,8 +5,8 @@ enum LegalConfiguration {
     static let operatorName: String? = "GomManna"
     static let supportEmail: String? = "gommanna.support@gmail.com"
     static let effectiveDate: String? = nil
-    static let privacyPolicyURL: URL? = nil
-    static let termsURL: URL? = nil
+    static let privacyPolicyURL = URL(string: "https://www.notion.so/41685372e69580b88dd4c64c611c7247")
+    static let termsURL = URL(string: "https://www.notion.so/41685372e695804289becbfcf3173bda")
     static let retentionDescription: String? = nil
     static let processorsAndRegions: String? = nil
 

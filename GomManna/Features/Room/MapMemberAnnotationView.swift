@@ -4,6 +4,7 @@ struct MapMemberAnnotationView: View {
     let roomID: UUID
     let member: RoomMember
     let character: AnimalCharacter
+    var color: TravelColor = .honey
     // Map의 주석 콘텐츠 재생성을 기다리지 않고 이 뷰에서 상태를 직접 관찰합니다.
     let model: RoomViewModel
     let onNoteTap: () -> Void
@@ -52,7 +53,7 @@ struct MapMemberAnnotationView: View {
                                 .accessibilityLabel("\(member.name)의 메모 첨부 사진")
                         } else if photo.request == request, photo.error != nil {
                             VStack(spacing: 8) {
-                                Text("사진을 불러오지 못했어요").font(.caption).foregroundStyle(.secondary)
+                                Text("사진을 불러올 수 없습니다").font(.caption).foregroundStyle(.secondary)
                                 Button("다시 시도") { retry += 1 }.font(.caption.bold())
                             }.frame(width: 184, height: 90)
                         } else {
@@ -78,14 +79,14 @@ struct MapMemberAnnotationView: View {
 
     var body: some View {
         Button(action: onTap) {
-            MemberAvatar(character: character)
+            MemberAvatar(character: character, color: color)
                 .overlay(Circle().stroke(selected ? AppStyle.accent : .white, lineWidth: 3))
                 .shadow(color: .black.opacity(0.12), radius: 5, y: 3)
                 .overlay(alignment: .top) {
                     VStack(spacing: 2) {
                         Text(member.name)
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(selected ? AppStyle.accent : .primary)
+                            .foregroundStyle(.white)
                             .lineLimit(1)
                         if selected {
                             Text(model.distanceLabel(to: member))
@@ -94,7 +95,7 @@ struct MapMemberAnnotationView: View {
                         }
                     }
                         .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(AppStyle.background, in: RoundedRectangle(cornerRadius: 10))
+                        .background(AppStyle.onAccent, in: Capsule())
                         .frame(width: 104)
                         .offset(y: 50)
                         .allowsHitTesting(false)

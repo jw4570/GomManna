@@ -4,7 +4,7 @@ import Foundation
 @main struct AppFlowChecks {
     @MainActor static func main() async throws {
         let live = CommandLine.arguments.contains("--live")
-        if !live { try await IntroChecks.run(); RoomMapChecks.run(); MapNotePhotoChecks.run(); try await RequestCancellationChecks.run(); try await BackgroundLocationChecks.run() }
+        if !live { try await TripAlbumChecks.run(); try await AutomaticTripSharingChecks.run(); try await MultipleRoomChecks.run(); try await TripHistoryChecks.run(); try await SharedDataChecks.run(); try await IntroChecks.run(); await RoomMapChecks.run(); MapNotePhotoChecks.run(); try await RequestCancellationChecks.run(); try await BackgroundLocationChecks.run() }
         let service = MockAPIService()
         let url = URL(string: "https://32.236.33.77")!
         func repositories() -> AppRepositories {
@@ -73,6 +73,8 @@ import Foundation
             let ended = await end.remove(room: host.current!.room, session: host)
             precondition(ended)
             precondition(host.current == nil)
+            precondition(host.endedRoom?.id == room.id, "Ending must retain the room for the replay result")
+            precondition(participant.endedRoom == nil, "Leaving must not create a host result")
             let closedRestore = AppSession(repositories: hostRepos, defaults: defaults, storageKey: "host")
             await closedRestore.prepare()
             precondition(closedRestore.current == nil)

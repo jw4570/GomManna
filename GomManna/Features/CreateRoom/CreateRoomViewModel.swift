@@ -4,6 +4,7 @@ import Observation
 @MainActor
 @Observable final class CreateRoomViewModel {
     var title = ""
+    var roomColor: TravelColor = .honey
     var name = ""
     var error: String?
     private(set) var isLoading = false
@@ -21,7 +22,8 @@ import Observation
             let result = try await session.repositories.rooms.createRoom(
                 title: title.trimmingCharacters(in: .whitespacesAndNewlines),
                 nickname: name.trimmingCharacters(in: .whitespacesAndNewlines), token: token)
-            session.enter(result)
+            RoomAppearanceStore.recordAtCreation(roomColor, roomID: result.room.id)
+            session.enterNewMembership(result)
             error = nil
             return result.room
         } catch { self.error = session.describe(error); return nil }

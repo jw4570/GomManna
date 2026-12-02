@@ -13,15 +13,14 @@ struct MeetingPointView: View {
                         get: { model.isEnabled },
                         set: { roomModel.setMeetingPointEnabled($0) }
                     ))
-                } footer: {
-                    Text("켜 두면 멤버 위치가 갱신될 때마다 임시 지점이 이동해요. 마킹 모드에서 임시 지점을 누르면 고정 마커로 저장할 수 있어요.")
+                    AppDisclosure(title: "계산 안내", text: "마지막 공유 위치를 기준으로 자동 갱신합니다. 직선거리 기준으로, 도로나 대중교통 이동 시간은 반영하지 않습니다. 지도에서 마커로 고정할 수 있습니다.")
                 }
                 Section {
                     ForEach(roomModel.members) { member in
                         let available = MeetingPointViewModel.coordinate(for: member) != nil
                         Button { model.toggle(member) } label: {
                             HStack(spacing: 12) {
-                                MemberAvatar(character: member.character, size: 36)
+                                MemberAvatar(character: .bear, size: 36, color: TravelColor.forUser(member.userID))
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(member.name).foregroundStyle(.primary)
                                     if !available {
@@ -40,9 +39,7 @@ struct MeetingPointView: View {
                         .accessibilityAddTraits(model.selectedIDs.contains(member.id) ? .isSelected : [])
                     }
                 } header: {
-                    Text("참여자 · \(model.selectedIDs.count)명 선택")
-                } footer: {
-                    Text("위치가 확인된 멤버는 기본으로 선택돼요. 마지막으로 공유된 위치를 기준으로 계산해요.")
+                    Text("참여자 \(model.selectedIDs.count)명 선택")
                 }
                 Section("계산 방식") {
                     ForEach(MeetingPointViewModel.Method.allCases) { method in
@@ -58,15 +55,10 @@ struct MeetingPointView: View {
                         }.buttonStyle(.plain)
                     }
                 }
-                Section {
-                    Text("같은 도시 안의 직선거리 기준이에요. 도로·대중교통 이동 시간은 반영하지 않아요.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    if let error = model.error { Text(error).font(.caption).foregroundStyle(.red) }
-                }
+                if let error = model.error { Section { AppFeedback(error: error) } }
             }
-            .scrollContentBackground(.hidden)
-            .background(AppStyle.background)
-            .tint(AppStyle.accent)
+            .appScreenBackground()
+            .tint(AppStyle.ink)
             .navigationTitle("중간 지점 찾기")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
